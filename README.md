@@ -1,40 +1,87 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/pages/api-reference/create-next-app).
+# HealthCareAI (MediNotes Pro)
 
-## Getting Started
+HealthCareAI is a Next.js + FastAPI app for clinicians to turn consultation notes into:
+- a professional clinical summary,
+- doctor action items, and
+- a patient-friendly follow-up email.
 
-First, run the development server:
+The frontend uses Clerk for authentication and the backend verifies Clerk JWTs before generating content via the OpenAI SDK (Azure Inference endpoint).
+
+## Tech Stack
+
+- **Frontend:** Next.js (Pages Router), React, Tailwind CSS, Clerk, `@microsoft/fetch-event-source`
+- **Backend:** FastAPI, `fastapi-clerk-auth`, OpenAI Python SDK
+- **Streaming:** Server-Sent Events (SSE) from backend to UI
+
+## Project Structure
+
+- `pages/index.tsx` - landing page with auth-aware CTA
+- `pages/product.tsx` - protected consultation workflow UI
+- `pages/_app.tsx` - `ClerkProvider` setup
+- `api/index.py` - FastAPI app and `/api` streaming endpoint
+- `requirements.txt` - Python backend dependencies
+
+## Environment Variables
+
+Create these environment variables before running:
+
+### Frontend (`.env.local`)
+
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
+- `CLERK_SECRET_KEY`
+
+### Backend (`api` runtime)
+
+- `CLERK_JWKS_URL` - Clerk JWKS endpoint used for token verification
+- `GITHUB_TOKEN` - token used by OpenAI client for Azure Inference API access
+
+## Run Locally
+
+### 1) Install frontend deps
+
+```bash
+npm install
+```
+
+### 2) Install backend deps
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+### 3) Start frontend
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 4) Start backend
 
-You can start editing the page by modifying `pages/index.tsx`. The page auto-updates as you edit the file.
+```bash
+uvicorn api.index:app --reload --port 8000
+```
 
-[API routes](https://nextjs.org/docs/pages/building-your-application/routing/api-routes) can be accessed on [http://localhost:3000/api/hello](http://localhost:3000/api/hello). This endpoint can be edited in `pages/api/hello.ts`.
+Open [http://localhost:3000](http://localhost:3000).
 
-The `pages/api` directory is mapped to `/api/*`. Files in this directory are treated as [API routes](https://nextjs.org/docs/pages/building-your-application/routing/api-routes) instead of React pages.
+## How It Works
 
-This project uses [`next/font`](https://nextjs.org/docs/pages/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. User signs in with Clerk.
+2. User submits consultation notes in `pages/product.tsx`.
+3. Frontend gets a Clerk JWT with `getToken()` and sends it as `Authorization: Bearer <token>`.
+4. FastAPI verifies the JWT (`fastapi-clerk-auth`) and streams model output from OpenAI.
+5. UI renders streamed markdown in real time.
 
-## Learn More
+## Clerk Compatibility Note
 
-To learn more about Next.js, take a look at the following resources:
+This project currently uses `@clerk/nextjs@7.3.2`.  
+In this version, `SignedIn`, `SignedOut`, and `Protect` are not exported from `@clerk/nextjs` for this setup, so auth-aware UI is implemented with:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn-pages-router) - an interactive Next.js tutorial.
+- `useAuth()` (`isSignedIn`) and
+- `ClerkLoaded` / `ClerkLoading`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Scripts
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/pages/building-your-application/deploying) for more details.
+- `npm run dev` - start Next.js dev server
+- `npm run build` - build production frontend
+- `npm run start` - start production frontend
+- `npm run lint` - run ESLint
